@@ -31,4 +31,4 @@ render.cpp and render.sh regenerate the portrait frames on Linux using g++, Open
 
 ## Hosting
 
-Serve the contents of dist as the web root. If you move to a public domain, update the og:image URL in dist/index.html to point to the public portrait.
+[www.adhithyapandiri.in](https://www.adhithyapandiri.in/) is hosted on Vercel. Keep the project root at the repository root. The `vercel.json` configuration serves only the contents of `dist`, where the homepage and its assets live.
