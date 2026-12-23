@@ -35,8 +35,12 @@
 .event-layout{display:grid;grid-template-columns:1.25fr 1fr;gap:8vw;align-items:center}
 .passes{display:grid;gap:15px}
 .pass{--paper-color:#fcaecc;background:var(--paper-color);position:relative;border-radius:9px;isolation:isolate;padding:clamp(19px,2vw,35px) 22% clamp(19px,2vw,35px) 6%;overflow:hidden;transition:rotate .3s,translate .3s;mask:radial-gradient(circle at 82% 0,transparent 10px,black 11px) top/100% 51% no-repeat,radial-gradient(circle at 82% 100%,transparent 10px,black 11px) bottom/100% 51% no-repeat}
-.pass:nth-child(2){--paper-color:#ffcf92}
-.pass:nth-child(3){--paper-color:#b6eccd}
+.pass.devfest{--paper-color:#174dbd;color:#fff}
+.pass.devfest:before{border-color:#ffffff80}
+.pass.devfest:after{filter:invert(1)}
+.pass.devfest h3{font-size:clamp(1.75rem,3.4vw,4.25rem)}
+.pass:nth-child(3){--paper-color:#ffcf92}
+.pass:nth-child(4){--paper-color:#b6eccd}
 .pass:after,.pass:before{position:absolute;content:"";height:100%;width:17.8%;right:0;top:0;border-left:2px dashed #0005}
 .pass:after{border:0;right:5%;top:15%;height:70%;width:8%;background:repeating-linear-gradient(to bottom,#111 0 2px, transparent 2px 4px,#111 4px 8px,transparent 8px 11px,#111 11px 12px,transparent 12px 14px,#111 14px 17px,transparent 17px 18px,#111 18px 20px, transparent 20px 25px)}
 .pass h3,.attended li{font-size:clamp(1.5rem,2.7vw,3.5rem);letter-spacing:-.05em;line-height:1.08;margin-top:8px}
