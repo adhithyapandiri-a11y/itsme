@@ -32,11 +32,13 @@
     const title=document.createElement('h2');
     title.id='case-title';
     title.textContent=item.querySelector('strong').textContent;
-    const link=item.querySelector('.expanded a').cloneNode(true);
-    link.className='button-link';
-    link.textContent='View on GitHub ↗';
     const clone=sel=>item.querySelector(sel).cloneNode(true);
-    detail.replaceChildren(clone('.cover'),clone('small'),title,clone('.expanded p'),link);
+    const links=clone('.expanded .contact-links, .expanded > a');
+    if(links.matches('a')){
+      links.className='button-link';
+      links.textContent='View on GitHub ↗';
+    }
+    detail.replaceChildren(clone('.cover'),clone('small'),title,clone('.expanded p'),links);
     modal.querySelector('.case-count').textContent='Project '+(list.indexOf(item)+1)+' / '+list.length;
     modal.querySelector('.case-nav').hidden=list.length===1;
     if(!modal.open)modal.showModal();
