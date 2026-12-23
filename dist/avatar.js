@@ -1,4 +1,3 @@
-// The 17-pose sheet covers fast changes while individual renders decode.
 // Rendered poses 0–64 look left to right. 32 is the original portrait.
 (() => {
   const stage = document.querySelector('.portrait');
@@ -13,69 +12,107 @@
   canvas.width = small ? 544 : 864;
   canvas.height = small ? 680 : 1080;
   const clamp = (v,min,max) => Math.max(min,Math.min(max,v));
-  const pending = new Set(), frames = new Map(), failed = new Set();
-  const sheet = new Image();
-  let sheetReady = false, started = false;
+  // Keep compressed frames in memory. Only decode a small neighbourhood of
+  // the current pose and a few evenly spaced anchors for fast turns.
+  const frames = new Map(), pending = new Map(), failed = new Set();
+  const downloads = new Map();
+  const portrait = stage.querySelector('img');
+  const loader = document.querySelector('#preload');
+  const meter = loader.querySelector('progress');
+  const counter = loader.querySelector('output');
   let quiet = true, visible = true, drag = null, restore, handle=0, before=0;
-  let target=32, angle=32, shown=32, quality=2;
+  let target=32, angle=32, shown=32;
   let pitch=0, pitchGoal=0, lean=0, leanGoal=0;
   let progress=-1, scrollPose=32, cursor=null, lastScroll=-Infinity;
   function request() {
     if(!quiet && visible && !handle) handle=requestAnimationFrame(tick);
   }
-  function load(i) {
-    pending.add(i);
-    const pic = new Image();
-    pic.decoding = 'async';
-    pic.onload = async () => {
-      try {
-        if(pic.decode) await pic.decode();
-        if(!quiet && visible) {
-          frames.set(i,pic);
-          if(frames.size>(small?24:16)){
-            const far=[...frames.keys()].sort((a,b)=>Math.abs(b-target)-Math.abs(a-target));
-            frames.delete(far[0]);
-          }
-          request();
-        }
-      } catch {failed.add(i)}
-      finally {pending.delete(i);warm()}
-    };
-    pic.onerror=()=>{pending.delete(i);failed.add(i);warm()};
-    pic.src='assets/'+folder+'/'+String(i).padStart(2,'0')+'.webp';
+  function download(i) {
+    if(!downloads.has(i)){
+      const path='assets/'+folder+'/'+String(i).padStart(2,'0')+'.webp';
+      const job=fetch(path).then(response=>{
+        if(!response.ok)throw Error(response.status);
+        return response.blob();
+      }).catch(()=>{failed.add(i);return null});
+      downloads.set(i,job);
+    }
+    return downloads.get(i);
+  }
+  async function decode(i) {
+    const blob=await download(i);
+    if(!blob)return;
+    const pic=new Image();
+    const url=URL.createObjectURL(blob);
+    try{
+      pic.src=url;
+      await pic.decode();
+      frames.set(i,pic);
+      if(frames.size>18){
+        const [far]=[...frames.keys()].filter(k=>k%8!==0)
+          .sort((a,b)=>Math.abs(b-target)-Math.abs(a-target));
+        frames.delete(far);
+      }
+      request();
+    }catch{failed.add(i)}
+    finally{URL.revokeObjectURL(url)}
+  }
+  function load(i){
+    if(frames.has(i)||failed.has(i))return;
+    if(!pending.has(i))pending.set(i,decode(i).finally(()=>pending.delete(i)));
+    return pending.get(i);
   }
   function warm(){
     if(quiet || !visible)return;
-    if(!started && !limited){
-      started=true;
-      sheet.onload=()=>{sheetReady=true;request()};
-      sheet.src='assets/poses.webp';
-    }
     const n=Math.round(target);
-    const reach=limited ? 0 : n===32 ? 1 : 3;
-    const order=[n];
-    for(let j=1;j<=reach;j++)order.push(n+j,n-j);
-    for(const i of order) {
-      if(pending.size>=3)break;
-      if(i>=0 && i<=64 && i!==32 && !pending.has(i) && !frames.has(i) && !failed.has(i))load(i);
+    for(const offset of (limited?[0]:[0,-1,1,-2,2,-3,3])){
+      const i=n+offset;
+      if(i>=0 && i<=64 && i!==32)load(i);
     }
   }
+  async function prepare(){
+    const motion=!!ctx && !document.documentElement.classList.contains('quiet');
+    const poses=motion?[24,40,16,48,8,56,0,64,31,33]:[];
+    const order=Array.from({length:65},(_,i)=>i)
+      .filter(i=>i!==32 && !poses.includes(i)).sort((a,b)=>Math.abs(a-32)-Math.abs(b-32));
+    const jobs=[()=>portrait.decode(),...poses.map(i=>()=>load(i))];
+    if(motion && !limited)jobs.push(...order.map(i=>()=>download(i)));
+    jobs.push(...Array.from(document.querySelectorAll('.cover img'),image=>()=>image.decode()));
+    const mark=document.querySelector('.sculpture img');
+    mark.loading='eager';
+    jobs.push(()=>mark.decode(),()=>document.querySelector('.logo img').decode());
+    let next=0, done=0;
+    async function worker(){
+      while(next<jobs.length){
+        if(!loader.open)break;
+        try{await jobs[next++]()}catch{/* Keep the page usable on asset errors. */}
+        const value=Math.round(++done/jobs.length*100);
+        meter.value=value;
+        counter.value=value+'%';
+      }
+    }
+    await Promise.all(Array.from({length:6},worker));
+    // If the portrait failed, use its centre frame instead.
+    if(!portrait.naturalWidth)portrait.src='assets/'+folder+'/32.webp';
+    if(!loader.open)return;
+    if(!motion){loader.close();return}
+    requestAnimationFrame(()=>{
+      loader.classList.add('finishing');
+      setTimeout(()=>{if(loader.open)loader.close()},250);
+    });
+  }
+  // app.js sets the stored motion preference before DOMContentLoaded.
+  document.addEventListener('DOMContentLoaded',prepare,{once:true});
   function paint(){
-    let i=sheetReady ? Math.round(angle/4)*4 : 32;
+    let i=32;
     for(const k of frames.keys())if(Math.abs(angle-k)<Math.abs(angle-i))i=k;
-    const full=i===32 || frames.has(i);
-    if(i===shown && (quality===2 || !full))return;
+    if(i===shown)return;
     if(i===32)stage.classList.remove('rendering');
     else{
       ctx.clearRect(0,0,canvas.width,canvas.height);
-      if(full)ctx.drawImage(frames.get(i),0,0);
-      else{
-        const cell=i/4;
-        ctx.drawImage(sheet,cell%5*448,Math.floor(cell/5)*560,448,560,0,0,canvas.width,canvas.height);
-      }
+      ctx.drawImage(frames.get(i),0,0);
       stage.classList.add('rendering');
     }
-    shown=i;quality=full ? 2 : 1;
+    shown=i;
     dial.setAttribute('aria-valuenow',String(i-32));
     dial.setAttribute('aria-valuetext',i===32?'Facing forward':Math.round(Math.abs(i-32)*17.5/32)+'° '+(i<32?'left':'right'));
   }
@@ -153,7 +190,7 @@
   if('IntersectionObserver' in window)new IntersectionObserver(([entry])=>{
     visible=entry.isIntersecting;
     if(visible){warm();request()}
-    else{frames.clear();reset()}
+    else{reset()}
   },{rootMargin:'60px'}).observe(stage);
   window.avatar={set(t,off){
     const changed=quiet!==(off || !ctx);
@@ -163,7 +200,7 @@
       clearTimeout(restore);
       cursor=drag=null;pitch=lean=pitchGoal=leanGoal=0;
       stage.style.removeProperty('--look-x');stage.style.removeProperty('--look-y');
-      angle=target=32;paint();frames.clear();progress=t;return;
+      angle=target=32;paint();progress=t;return;
     }
     if(t===progress && !changed)return;
     const previous=progress;
