@@ -20,6 +20,16 @@ header nav a:hover:after,.rule a:hover:after{transform:scaleX(1)}
 .github,.play,.controls #sort{background:var(--ink);color:white;border-radius:40px;padding:12px 22px;gap:10px;font-weight:500;letter-spacing:-.025em;transition:background .25s,transform .25s}
 .github:hover,.play:hover,.controls #sort:hover{transform:translateY(-2px);background:#353539}
 .utilities{gap:12px}
+.resume{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border:1px solid var(--ink);border-radius:40px;font-weight:500;letter-spacing:-.025em;transition:background .25s,transform .25s}
+.resume:hover{background:#ffb7cd;transform:translateY(-2px)}
+@media(max-width:1199px){header nav{position:static;transform:none}}
+@media(max-width:480px),(min-width:851px) and (max-width:1000px){
+  .utilities{gap:8px}
+  .utilities .github{padding:12px}
+  .github span{display:none}
+  .resume{font-size:15px;padding:0 13px;gap:6px}
+}
+@media(max-width:350px){header{padding-inline:14px}}
 .menu{display:none}
 .story{position:relative;height:225svh;--p:0;--enter:0;--exit:1;--w:min(70vw,105svh);--y:13svh}
 .stage{height:100svh;position:sticky;top:0;overflow:hidden;isolation:isolate;background:var(--paper)}
